@@ -31,7 +31,8 @@
   :properties (:cl-repo (:provides ("mq-backend-kafka"))))
 
 (defsystem "mq-backend-kafka/tests"
-  :depends-on ("mq-backend-kafka" "rove" "cffi" "usocket")
+  :depends-on ("mq-backend-kafka" (:version "rove" "0.15.1") (:version "rove-fixtures" "0.1.2")
+               "cffi" "usocket")
   :pathname "tests"
   :serial t
   :components ((:file "package")
