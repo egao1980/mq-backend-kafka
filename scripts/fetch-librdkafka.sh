@@ -67,6 +67,15 @@ else
   echo "WARNING: no RDKAFKA_SHA256 for librdkafka ${RDKAFKA_VERSION}; not verified" >&2
 fi
 
+extract_member() {
+  # Select the extractor by host, even when staging a different target.
+  case "$(uname -s)" in
+    MINGW*|MSYS*|CYGWIN*|Windows_NT)
+      "$SYSTEMROOT/System32/tar.exe" -xf "$(cygpath -w "$PKG")" -C "$(cygpath -w "$1")" "$2" ;;
+    *) unzip -q -o "$PKG" "$2" -d "$1" ;;
+  esac
+}
+
 # One versioned file per platform (asdf-native tries librdkafka.so.1 /
 # librdkafka.1.dylib first); no unversioned symlink, which artifact upload
 # would turn into a second copy.
@@ -79,21 +88,21 @@ stage() {
     linux-amd64)
       # centos8-librdkafka.so needs only glibc (2.28+); the plain librdkafka.so
       # of this package wants RHEL's libsasl2.so.3, missing on Debian/Ubuntu.
-      unzip -q -o "$PKG" "runtimes/linux-x64/native/centos8-librdkafka.so" -d "$tmp"
+      extract_member "$tmp" "runtimes/linux-x64/native/centos8-librdkafka.so"
       cp "$tmp/runtimes/linux-x64/native/centos8-librdkafka.so" "$out/librdkafka.so.1"
       ;;
     linux-arm64)
-      unzip -q -o "$PKG" "runtimes/linux-arm64/native/librdkafka.so" -d "$tmp"
+      extract_member "$tmp" "runtimes/linux-arm64/native/librdkafka.so"
       cp "$tmp/runtimes/linux-arm64/native/librdkafka.so" "$out/librdkafka.so.1"
       ;;
     darwin-arm64)
       # Left as built: rewriting its install name would void the signature.
-      unzip -q -o "$PKG" "runtimes/osx-arm64/native/librdkafka.dylib" -d "$tmp"
+      extract_member "$tmp" "runtimes/osx-arm64/native/librdkafka.dylib"
       cp "$tmp/runtimes/osx-arm64/native/librdkafka.dylib" "$out/librdkafka.1.dylib"
       ;;
     windows-amd64)
       # librdkafka.dll and the DLLs it links (the C++ binding is left out).
-      unzip -q -o "$PKG" "runtimes/win-x64/native/*" -d "$tmp"
+      extract_member "$tmp" "runtimes/win-x64/native/*"
       for f in "$tmp"/runtimes/win-x64/native/*.dll; do
         [[ "$(basename "$f")" == librdkafkacpp.dll ]] && continue
         cp "$f" "$out/"
@@ -105,7 +114,7 @@ stage() {
       exit 1
       ;;
   esac
-  unzip -q -o "$PKG" "LICENSES.txt" -d "$tmp"
+  extract_member "$tmp" "LICENSES.txt"
   cp "$tmp/LICENSES.txt" "$out/LICENSES.librdkafka.txt"
   rm -rf "$tmp"
   echo "==> $pair:"
