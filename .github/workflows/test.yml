@@ -32,7 +32,7 @@ jobs:
 
   # librdkafka is staged into lib/<os>-<arch>/ the way the overlays are,
   # so the checkout loads it like an installed package loads native/.
-  # Live tests skip: no Kafka broker in CI.
+  # Live tests skip here; live-kafka runs them.
   test:
     strategy:
       fail-fast: false
@@ -64,3 +64,63 @@ jobs:
         with:
           phase: test
           system: mq-backend-kafka
+
+  # The same suite against a real broker (#16). MQ_KAFKA_TEST_REQUIRED: a live
+  # test that finds no broker fails instead of skipping.
+  live-kafka:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      packages: read
+    env:
+      MQ_KAFKA_TEST_BOOTSTRAP: 127.0.0.1:19094
+      MQ_KAFKA_TEST_REQUIRED: "1"
+    steps:
+      - uses: actions/checkout@v5
+
+      # Settings: header of tests/driver-test.lisp.
+      - name: Start Kafka
+        run: |
+          docker run -d --name kafka -p 127.0.0.1:19094:9092 \
+            -e KAFKA_NODE_ID=1 -e KAFKA_PROCESS_ROLES=broker,controller \
+            -e KAFKA_LISTENERS=PLAINTEXT://:9092,CONTROLLER://:9093 \
+            -e KAFKA_ADVERTISED_LISTENERS=PLAINTEXT://127.0.0.1:19094 \
+            -e KAFKA_CONTROLLER_LISTENER_NAMES=CONTROLLER \
+            -e KAFKA_LISTENER_SECURITY_PROTOCOL_MAP=CONTROLLER:PLAINTEXT,PLAINTEXT:PLAINTEXT \
+            -e KAFKA_CONTROLLER_QUORUM_VOTERS=1@localhost:9093 \
+            -e KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR=1 \
+            -e KAFKA_GROUP_INITIAL_REBALANCE_DELAY_MS=0 \
+            apache/kafka-native:3.9.0
+
+      - name: Stage librdkafka
+        run: ./scripts/fetch-librdkafka.sh
+
+      - uses: egao1980/cl-repository/.github/actions/setup-lisp@main
+        with:
+          sbcl-version: ${{ env.SBCL_VERSION }}
+          roswell-version: ${{ env.ROSWELL_VERSION }}
+
+      - uses: egao1980/cl-repository/.github/actions/ci@main
+        with:
+          phase: install
+          system: mq-backend-kafka
+
+      - name: Wait for Kafka
+        run: |
+          for i in $(seq 1 60); do
+            docker logs kafka 2>&1 | grep -q "Kafka Server started" \
+              && timeout 5 bash -c '</dev/tcp/127.0.0.1/19094' && exit 0
+            sleep 2
+          done
+          docker logs kafka 2>&1 | tail -80
+          echo "::error::Kafka not ready"; exit 1
+
+      - uses: egao1980/cl-repository/.github/actions/ci@main
+        with:
+          phase: test
+          system: mq-backend-kafka
+
+      - name: Broker log
+        if: failure()
+        run: docker logs kafka 2>&1 | tail -200

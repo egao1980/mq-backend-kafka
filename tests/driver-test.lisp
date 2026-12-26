@@ -39,10 +39,17 @@
               (error () nil))))
     (when s (usocket:socket-close s) t)))
 
+(defun %no-broker ()
+  "Skip, or fail when MQ_KAFKA_TEST_REQUIRED is set (CI's live-kafka job)."
+  (let ((message (format nil "no Kafka at ~A (see tests/driver-test.lisp)" (%bootstrap))))
+    (if (uiop:getenvp "MQ_KAFKA_TEST_REQUIRED")
+        (fail message)
+        (skip message))))
+
 (defmacro with-broker (() &body body)
   `(if (%broker-up-p)
        (progn ,@body)
-       (skip (format nil "no Kafka at ~A (see tests/driver-test.lisp)" (%bootstrap)))))
+       (%no-broker)))
 
 (defun %backend (&rest args)
   "MAKE-KAFKA-BACKEND through APPLY: an unknown keyword fails this test at
