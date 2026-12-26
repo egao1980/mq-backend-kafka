@@ -1,10 +1,10 @@
 (defsystem "mq-backend-kafka"
-  :version "0.2.3"
+  :version "0.2.4"
   :description "Kafka backend for mq-protocol: librdkafka CFFI driver with consumer groups, ack = offset commit; librdkafka ships as native overlays"
   :author "Nikolai Matiushev"
   :license "MIT"
   :defsystem-depends-on ("asdf-native")
-  :depends-on ("mq-protocol" "cffi" "encoding-protocol" "bordeaux-threads")
+  :depends-on ((:version "mq-protocol" "0.3.0") "cffi" "encoding-protocol" "bordeaux-threads")
   :serial t
   :pathname "src"
   :components ((:file "package")
