@@ -45,7 +45,7 @@ Overlays: linux amd64 / arm64, darwin arm64, windows amd64. `scripts/fetch-librd
 
 ## Tests
 
-`cl-repo test` after `scripts/fetch-librdkafka.sh`. The live tests skip without a broker on `127.0.0.1:19094` (`MQ_KAFKA_TEST_BOOTSTRAP`); `tests/driver-test.lisp` has the `docker run` line for `apache/kafka-native:3.9.0`.
+`cl-repo test` after `scripts/fetch-librdkafka.sh`. The live tests skip without a broker on `127.0.0.1:19094` (`MQ_KAFKA_TEST_BOOTSTRAP`); `tests/driver-test.lisp` has the `docker run` line for `apache/kafka-native:3.9.0`. With `MQ_KAFKA_TEST_REQUIRED=1` they fail without a broker; CI runs them that way in `live-kafka`.
 
 ## License
 
