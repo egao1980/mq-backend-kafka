@@ -33,7 +33,7 @@
 | delivery | at-least-once: `enable.auto.commit` is off, so a message that was never acked is delivered again to the next consumer of the group. |
 | `close` | Waits for calls in progress on other threads (a poll stops within one 200 ms slice and signals `mq-connection-error`), then leaves the group (`rd_kafka_consumer_close`), flushes up to 10 s (not with `:abort t`) and destroys both handles. Later calls signal `mq-connection-error`. `close` from a handler of a condition signalled inside a call on the same thread waits for nothing: the last call in progress, on whichever thread, releases the handles when it ends. A second `close` waits until the first one has released the handles (and returns `nil`), unless it runs inside a call itself. |
 
-`subscribe` (push) is not offered by the librdkafka driver: `mq-backend-capabilities` reports `subscribe-p nil`, and `subscribe` signals `mq-error` with the usual `use-value` / `retry` restarts. librdkafka errors (configuration, commit, seek) are `mq-error`s with librdkafka's text. Without librdkafka every operation signals `mq-error` "librdkafka not loaded".
+`subscribe` (push) is not offered by the librdkafka driver: `mq-backend-capabilities` reports `subscribe-p nil`, and `subscribe` and `unsubscribe` signal `mq-error` with the usual `use-value` / `retry` restarts. A driver of your own may have `:subscribe` and `:unsubscribe` (0.2.4). librdkafka errors (configuration, commit, seek) are `mq-error`s with librdkafka's text. Without librdkafka every operation signals `mq-error` "librdkafka not loaded".
 
 `librdkafka-version` / `librdkafka-loaded-p` report the loaded library.
 

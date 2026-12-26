@@ -13,9 +13,10 @@
    (driver :initarg :driver :accessor kafka-driver :initform nil))
   (:documentation
    "mq-protocol backend for Kafka. DRIVER is a plist of function designators
-(:publish :poll :ack :nack, optionally :subscribe :flush :close). By default
-it is the librdkafka driver (MAKE-RDKAFKA-DRIVER); without librdkafka the
-generic functions signal MQ-ERROR \"librdkafka not loaded\"."))
+(:publish :poll :ack :nack, optionally :subscribe :unsubscribe :flush
+:close). By default it is the librdkafka driver (MAKE-RDKAFKA-DRIVER);
+without librdkafka the generic functions signal MQ-ERROR \"librdkafka not
+loaded\"."))
 
 (defun %librdkafka-usable-p (path)
   "Is librdkafka loaded? With PATH, a library file to use when none is
@@ -113,6 +114,9 @@ librdkafka to load when the overlay's is missing."
 
 (defmethod mq-protocol:subscribe ((backend kafka-backend) destination handler &key)
   (%call-driver backend :subscribe destination handler))
+
+(defmethod mq-protocol:unsubscribe ((backend kafka-backend) subscription &key)
+  (%call-driver backend :unsubscribe subscription))
 
 (defmethod mq-protocol:poll-messages ((backend kafka-backend) destination
                                       &key (n 1) timeout)

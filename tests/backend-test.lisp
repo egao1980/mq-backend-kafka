@@ -63,6 +63,29 @@
     (ok (eq msg (first acked)))
     (ok (eq :subscribed (mq-protocol:subscribe b "orders" #'identity)))))
 
+(deftest unsubscribe-goes-to-the-driver
+  (testing "a driver with :UNSUBSCRIBE"
+    (let* ((cancelled '())
+           (b (mq-backend-kafka:make-kafka-backend
+               :driver (list :subscribe (lambda (backend dest handler)
+                                          (declare (ignore backend))
+                                          (make-instance 'mq-protocol:mq-subscription
+                                                         :destination dest :handler handler))
+                             :unsubscribe (lambda (backend subscription)
+                                            (declare (ignore backend))
+                                            (push subscription cancelled)
+                                            t))))
+           (sub (mq-protocol:subscribe b "orders" #'identity)))
+      (ok (eq t (mq-protocol:unsubscribe b sub)))
+      (ok (equal (list sub) cancelled))))
+  (testing "a driver without it, as librdkafka's"
+    (let ((b (mq-backend-kafka:make-kafka-backend :driver (list :poll #'list)))
+          (sub (make-instance 'mq-protocol:mq-subscription :destination "orders" :handler #'identity)))
+      (ok (search "unsubscribe" (handler-case (mq-protocol:unsubscribe b sub)
+                                  (mq-protocol:mq-error (c) (mq-protocol:mq-error-message c)))))
+      (ok (eq :skipped (handler-bind ((mq-protocol:mq-error (lambda (c) (use-value :skipped c))))
+                         (mq-protocol:unsubscribe b sub)))))))
+
 (deftest missing-driver-use-value
   (let ((b (mq-backend-kafka:make-kafka-backend :cffi-library-path "/no/such/librdkafka.so"))
         (got :unset))
